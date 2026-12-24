@@ -18,20 +18,29 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-// Province: wajib login
+// Semua endpoint wilayah wajib login (JWT)
 Route::middleware('auth:api')->group(function () {
-    // Semua user yang login boleh membaca
-    Route::apiResource('provinces', ProvinceController::class)
-        ->only(['index', 'show']);
+    // Semua user yang login boleh membaca (GET)
+    Route::apiResource('provinces', ProvinceController::class)->only(['index', 'show']);
+    Route::get('provinces/{province}/cities', [CityController::class, 'byProvince']);
+    Route::apiResource('cities', CityController::class)->only(['index', 'show']);
+    Route::get('cities/{city}/districts', [DistrictController::class, 'byCity']);
+    Route::apiResource('districts', DistrictController::class)->only(['index', 'show']);
 
-    // Hanya admin yang boleh menulis
+    // Hanya admin yang boleh menulis provinces
     Route::apiResource('provinces', ProvinceController::class)
         ->except(['index', 'show'])
         ->middleware('can:manage-provinces');
-});
 
-// Route dari Tugas 1 & 2 (tetap dipertahankan)
-Route::get('provinces/{province}/cities', [CityController::class, 'byProvince']);
-Route::apiResource('cities', CityController::class);
-Route::get('cities/{city}/districts', [DistrictController::class, 'byCity']);
-Route::apiResource('districts', DistrictController::class);
+    // Admin dan operator boleh menulis cities & districts
+    Route::middleware('can:manage-regions')->group(function () {
+        Route::apiResource('cities', CityController::class)->except(['index', 'show']);
+        Route::apiResource('districts', DistrictController::class)->except(['index', 'show']);
+    });
+
+    // Hanya admin yang boleh restore cities & districts
+    Route::middleware('can:restore-regions')->group(function () {
+        Route::post('cities/{id}/restore', [CityController::class, 'restore']);
+        Route::post('districts/{id}/restore', [DistrictController::class, 'restore']);
+    });
+});
